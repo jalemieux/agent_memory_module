@@ -43,5 +43,12 @@ class MemoryAction:
             )
 
 
+@dataclass(frozen=True)
+class IngestResult:
+    short_term_count: int
+    promoted_count: int
+    updated_count: int
+
+
 # Type alias for conversation messages
 Message = dict  # keys: "role", "content"
