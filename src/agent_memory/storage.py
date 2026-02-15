@@ -112,3 +112,65 @@ class StorageManager:
                 supersedes=supersedes,
             ))
         return entries
+
+    def update_manifest(self) -> None:
+        lines = ["# Memory Manifest\n"]
+
+        # Long-term section
+        lines.append("## Long-Term Memories")
+        lines.append("| File | Category | Description | Entries | Updated |")
+        lines.append("|------|----------|-------------|---------|---------|")
+        long_term_dir = self._base / "long_term"
+        if long_term_dir.exists():
+            for md_file in sorted(long_term_dir.glob("*.md")):
+                category = md_file.stem
+                entries = self._parse_entries(md_file.read_text(), category)
+                if entries:
+                    updated = max(e.created for e in entries).strftime("%Y-%m-%d")
+                    description = self._category_description(category)
+                    lines.append(
+                        f"| long_term/{md_file.name} | {category} | {description} | {len(entries)} | {updated} |"
+                    )
+        lines.append("")
+
+        # Short-term section
+        lines.append("## Short-Term Memories")
+        lines.append("| File | Session | Entries | Expires |")
+        lines.append("|------|---------|---------|---------|")
+        short_term_dir = self._base / "short_term"
+        if short_term_dir.exists():
+            for md_file in sorted(short_term_dir.glob("*.md")):
+                entries = self._parse_entries(md_file.read_text(), "preferences")
+                if entries:
+                    session = md_file.stem.replace("session_", "")
+                    lines.append(
+                        f"| short_term/{md_file.name} | {session} | {len(entries)} | |"
+                    )
+        lines.append("")
+
+        (self._base / "manifest.md").write_text("\n".join(lines))
+
+    def archive_memory(self, relative_path: str, memory: Memory) -> None:
+        category = self._category_from_path(relative_path)
+        entries = self._parse_entries(
+            (self._base / relative_path).read_text(), category
+        )
+        remaining = [e for e in entries if e.id != memory.id]
+        archived_entry = next((e for e in entries if e.id == memory.id), None)
+
+        if remaining:
+            self.write_memory(relative_path, remaining)
+        else:
+            (self._base / relative_path).write_text("")
+
+        if archived_entry:
+            archive_path = f"archive/{Path(relative_path).name}"
+            self.append_memory(archive_path, archived_entry)
+
+    @staticmethod
+    def _category_description(category: str) -> str:
+        descriptions = {
+            "preferences": "How the user likes things done",
+            "personal_context": "Who they are, where, what they do",
+        }
+        return descriptions.get(category, category)

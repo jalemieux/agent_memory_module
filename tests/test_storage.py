@@ -153,3 +153,69 @@ class TestStorageReadWrite:
         assert len(all_memories) == 2
         ids = {m.id for m in all_memories}
         assert ids == {"a1", "b1"}
+
+
+class TestManifestUpdate:
+    def test_update_manifest_reflects_written_files(self, storage_path):
+        sm = StorageManager(storage_path)
+        sm.initialize()
+
+        m = Memory(
+            id="a1",
+            content="Prefers email",
+            category="preferences",
+            significance="high",
+            created=datetime(2026, 2, 14, tzinfo=timezone.utc),
+            source="test",
+        )
+        sm.write_memory("long_term/preferences.md", [m])
+        sm.update_manifest()
+
+        manifest = sm.read_manifest()
+        assert "preferences.md" in manifest
+        assert "preferences" in manifest
+        assert "1" in manifest  # entry count
+
+    def test_update_manifest_includes_short_term(self, storage_path):
+        sm = StorageManager(storage_path)
+        sm.initialize()
+
+        m = Memory(
+            id="s1",
+            content="Mentioned a deadline Friday",
+            category="preferences",
+            significance="low",
+            created=datetime(2026, 2, 14, tzinfo=timezone.utc),
+            source="test",
+        )
+        sm.write_memory("short_term/session_2026-02-14.md", [m])
+        sm.update_manifest()
+
+        manifest = sm.read_manifest()
+        assert "session_2026-02-14.md" in manifest
+
+
+class TestArchival:
+    def test_archive_memory_moves_to_archive_dir(self, storage_path):
+        sm = StorageManager(storage_path)
+        sm.initialize()
+
+        m = Memory(
+            id="old1",
+            content="Lives in Portland",
+            category="personal_context",
+            significance="high",
+            created=datetime(2026, 1, 1, tzinfo=timezone.utc),
+            source="test",
+        )
+        sm.write_memory("long_term/personal_context.md", [m])
+        sm.archive_memory("long_term/personal_context.md", m)
+
+        # Entry removed from long-term file
+        remaining = sm.read_memories("long_term/personal_context.md")
+        assert len(remaining) == 0
+
+        # Entry exists in archive
+        archived = sm.read_memories("archive/personal_context.md")
+        assert len(archived) == 1
+        assert archived[0].id == "old1"
