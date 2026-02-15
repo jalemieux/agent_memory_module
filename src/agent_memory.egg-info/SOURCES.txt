@@ -1,8 +1,0 @@
-pyproject.toml
-src/agent_memory/__init__.py
-src/agent_memory/models.py
-src/agent_memory.egg-info/PKG-INFO
-src/agent_memory.egg-info/SOURCES.txt
-src/agent_memory.egg-info/dependency_links.txt
-src/agent_memory.egg-info/requires.txt
-src/agent_memory.egg-info/top_level.txt
