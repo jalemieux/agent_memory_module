@@ -38,3 +38,118 @@ class TestStorageInit:
 
         result = sm.read_manifest()
         assert isinstance(result, str)
+
+
+from datetime import datetime, timezone
+
+from agent_memory.models import Memory
+
+
+class TestStorageReadWrite:
+    def test_write_and_read_memory_file(self, storage_path):
+        sm = StorageManager(storage_path)
+        sm.initialize()
+
+        memory = Memory(
+            id="abc123",
+            content="User prefers email for reports",
+            category="preferences",
+            significance="high",
+            created=datetime(2026, 2, 14, 10, 30, tzinfo=timezone.utc),
+            source="User explicitly stated",
+        )
+        sm.write_memory("long_term/preferences.md", [memory])
+
+        entries = sm.read_memories("long_term/preferences.md")
+        assert len(entries) == 1
+        assert entries[0].id == "abc123"
+        assert entries[0].content == "User prefers email for reports"
+        assert entries[0].category == "preferences"
+
+    def test_write_multiple_entries_to_same_file(self, storage_path):
+        sm = StorageManager(storage_path)
+        sm.initialize()
+
+        m1 = Memory(
+            id="a1",
+            content="Prefers dark mode",
+            category="preferences",
+            significance="medium",
+            created=datetime(2026, 2, 14, tzinfo=timezone.utc),
+            source="Inferred from conversation",
+        )
+        m2 = Memory(
+            id="a2",
+            content="Prefers concise answers",
+            category="preferences",
+            significance="high",
+            created=datetime(2026, 2, 14, tzinfo=timezone.utc),
+            source="User explicitly stated",
+        )
+        sm.write_memory("long_term/preferences.md", [m1, m2])
+
+        entries = sm.read_memories("long_term/preferences.md")
+        assert len(entries) == 2
+
+    def test_append_memory_to_existing_file(self, storage_path):
+        sm = StorageManager(storage_path)
+        sm.initialize()
+
+        m1 = Memory(
+            id="a1",
+            content="First entry",
+            category="preferences",
+            significance="low",
+            created=datetime(2026, 2, 14, tzinfo=timezone.utc),
+            source="test",
+        )
+        sm.write_memory("long_term/preferences.md", [m1])
+
+        m2 = Memory(
+            id="a2",
+            content="Second entry",
+            category="preferences",
+            significance="low",
+            created=datetime(2026, 2, 14, tzinfo=timezone.utc),
+            source="test",
+        )
+        sm.append_memory("long_term/preferences.md", m2)
+
+        entries = sm.read_memories("long_term/preferences.md")
+        assert len(entries) == 2
+        assert entries[1].id == "a2"
+
+    def test_read_nonexistent_file_returns_empty_list(self, storage_path):
+        sm = StorageManager(storage_path)
+        sm.initialize()
+
+        entries = sm.read_memories("long_term/nonexistent.md")
+        assert entries == []
+
+    def test_read_all_long_term_memories(self, storage_path):
+        sm = StorageManager(storage_path)
+        sm.initialize()
+
+        m1 = Memory(
+            id="a1",
+            content="Prefers email",
+            category="preferences",
+            significance="high",
+            created=datetime(2026, 2, 14, tzinfo=timezone.utc),
+            source="test",
+        )
+        m2 = Memory(
+            id="b1",
+            content="Lives in Denver",
+            category="personal_context",
+            significance="high",
+            created=datetime(2026, 2, 14, tzinfo=timezone.utc),
+            source="test",
+        )
+        sm.write_memory("long_term/preferences.md", [m1])
+        sm.write_memory("long_term/personal_context.md", [m2])
+
+        all_memories = sm.read_all_long_term()
+        assert len(all_memories) == 2
+        ids = {m.id for m in all_memories}
+        assert ids == {"a1", "b1"}
